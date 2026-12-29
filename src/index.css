@@ -3254,3 +3254,7 @@ section[id] {
     animation: none;
   }
 }
+
+/* Multi-page layout: non-home pages sit below the floating header */
+main.page-offset { padding-top: 132px; min-height: 70vh; }
+@media (max-width: 767px) { main.page-offset { padding-top: 96px; } }

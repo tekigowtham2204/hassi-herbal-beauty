@@ -1,3 +1,4 @@
+import { navigate, pageFromPath } from './utils/router';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownRight,
@@ -94,6 +95,8 @@ const HERO_HOTSPOTS: HotspotConfig[] = [
 const PRODUCT_FILTERS = ['All', 'Skincare', 'Haircare', 'Bridal Kit'] as const;
 
 export function App() {
+  const [loc, setLoc] = useState({ path: window.location.pathname, hash: window.location.hash });
+  const page = pageFromPath(loc.path);
   const [config, setConfig] = useState<SalonConfig>(DEFAULT_SALON_CONFIG);
   const [services, setServices] = useState<ServiceItem[]>(INITIAL_SERVICES as ServiceItem[]);
   const [products, setProducts] = useState<ProductItem[]>(INITIAL_PRODUCTS as ProductItem[]);
@@ -139,6 +142,42 @@ export function App() {
     }, 2800);
   }, []);
 
+  useEffect(() => {
+    const onNav = () => setLoc({ path: window.location.pathname, hash: window.location.hash });
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      const a = (e.target as HTMLElement).closest?.('a');
+      const href = a?.getAttribute('href');
+      if (!a || !href || !href.startsWith('/') || a.target === '_blank') return;
+      e.preventDefault();
+      navigate(href);
+    };
+    window.addEventListener('popstate', onNav);
+    document.addEventListener('click', onClick);
+    return () => {
+      window.removeEventListener('popstate', onNav);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    const titles: Record<string, string> = {
+      home: 'Hassi Herbal Beauty | Ladies Herbal Salon, Bridal Makeup & Skincare in Tanuku, AP',
+      services: 'Price Catalogue — Facials, Eyebrows, Haircuts & Waxing | Hassi Herbal Beauty Tanuku',
+      shop: 'Herbal Beauty Shop | Hassi Herbal Beauty Tanuku',
+      faq: 'FAQs — Herbal Care, Bridal Trials & Pickup Perks | Hassi Herbal Beauty Tanuku',
+    };
+    document.title = titles[page];
+    const id = loc.hash.replace('#', '');
+    const t = window.setTimeout(() => {
+      const el = id ? document.getElementById(id) : null;
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+      else window.scrollTo(0, 0);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, [loc, page]);
+
   const fetchCatalog = useCallback(async () => {
     const data = await apiFetchCatalog();
     if (data.salonConfig) setConfig(data.salonConfig);
@@ -149,21 +188,10 @@ export function App() {
 
   useEffect(() => {
     void fetchCatalog();
-    // Honor SEO route aliases on initial visit
     const path = window.location.pathname;
-    if (path === '/combos') {
-      setSelectedCategory('combos');
-      window.setTimeout(() => document.getElementById('services')?.scrollIntoView(), 160);
-    } else if (path === '/bridal') {
-      setSelectedCategory('bridal');
-      window.setTimeout(() => document.getElementById('services')?.scrollIntoView(), 160);
-    } else if (path === '/services') {
-      window.setTimeout(() => document.getElementById('services')?.scrollIntoView(), 160);
-    } else if (path === '/shop') {
-      window.setTimeout(() => document.getElementById('shop')?.scrollIntoView(), 160);
-    } else if (path === '/faq') {
-      window.setTimeout(() => document.getElementById('faq')?.scrollIntoView(), 160);
-    } else if (path === '/book') {
+    if (path === '/combos') setSelectedCategory('combos');
+    else if (path === '/bridal') setSelectedCategory('bridal');
+    else if (path === '/book') {
       setDrawerTab('bookings');
       setDrawerOpen(true);
     }
@@ -201,9 +229,12 @@ export function App() {
   const bagTotalInr = bagItems.reduce((sum, item) => sum + item.product.priceInr * item.quantity, 0);
   const dockActive = selectedServices.length > 0 || bagCount > 0;
 
-  const { isScrolled, activeSection } = useMotionEngine(
-    `${selectedCategory}-${productFilter}-${filteredServices.length}-${filteredProducts.length}`,
+  const { isScrolled, activeSection: spySection } = useMotionEngine(
+    `${page}-${selectedCategory}-${productFilter}-${filteredServices.length}-${filteredProducts.length}`,
   );
+
+  const activeSection =
+    page === 'home' ? (spySection === 'programs' ? 'programs' : 'about') : page;
 
   const toggleService = (service: ServiceItem) => {
     setSelectedServiceIds((prev) => {
@@ -243,7 +274,7 @@ export function App() {
 
   const jumpToCategory = (categoryKey: string) => {
     setSelectedCategory(categoryKey);
-    document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
+    navigate('/services');
   };
 
   const handleCopyCoupon = () => {
@@ -350,17 +381,17 @@ export function App() {
                 </a>
               </div>
               <div className="nav-links">
-                <a href="#about" className={`nav-link ${activeSection === 'about' ? 'is-active' : ''}`}>
+                <a href="/" className={`nav-link ${activeSection === 'about' ? 'is-active' : ''}`}>
                   About
                 </a>
                 <a
-                  href="#programs"
+                  href="/#programs"
                   className={`nav-link ${activeSection === 'programs' ? 'is-active' : ''}`}
                 >
                   Programs
                 </a>
                 <a
-                  href="#services"
+                  href="/services"
                   className={`nav-link ${activeSection === 'services' ? 'is-active' : ''}`}
                 >
                   Price Menu
@@ -368,16 +399,16 @@ export function App() {
               </div>
             </div>
 
-            <a href="#about" className="nav-brand">
+            <a href="/" className="nav-brand">
               {config.brandMark}
             </a>
 
             <div className="nav-right">
               <div className="nav-links">
-                <a href="#shop" className={`nav-link ${activeSection === 'shop' ? 'is-active' : ''}`}>
+                <a href="/shop" className={`nav-link ${activeSection === 'shop' ? 'is-active' : ''}`}>
                   Herbal Shop
                 </a>
-                <a href="#faq" className={`nav-link ${activeSection === 'faq' ? 'is-active' : ''}`}>
+                <a href="/faq" className={`nav-link ${activeSection === 'faq' ? 'is-active' : ''}`}>
                   FAQ
                 </a>
                 <button
@@ -439,7 +470,7 @@ export function App() {
 
           <div className="mobile-sheet-links">
             <a
-              href="#about"
+              href="/"
               className={`mobile-sheet-link ${activeSection === 'about' ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -447,7 +478,7 @@ export function App() {
               <ArrowUpRight size={20} />
             </a>
             <a
-              href="#programs"
+              href="/#programs"
               className={`mobile-sheet-link ${activeSection === 'programs' ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -455,7 +486,7 @@ export function App() {
               <ArrowUpRight size={20} />
             </a>
             <a
-              href="#services"
+              href="/services"
               className={`mobile-sheet-link ${activeSection === 'services' ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -463,15 +494,15 @@ export function App() {
               <ArrowUpRight size={20} />
             </a>
             <a
-              href="#recommender"
-              className={`mobile-sheet-link ${activeSection === 'recommender' ? 'is-active' : ''}`}
+              href="/services#recommender"
+              className={`mobile-sheet-link ${false ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
               <span>30s Skin & Hair Guide</span>
               <ArrowUpRight size={20} />
             </a>
             <a
-              href="#shop"
+              href="/shop"
               className={`mobile-sheet-link ${activeSection === 'shop' ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -479,7 +510,7 @@ export function App() {
               <ArrowUpRight size={20} />
             </a>
             <a
-              href="#faq"
+              href="/faq"
               className={`mobile-sheet-link ${activeSection === 'faq' ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
@@ -550,7 +581,8 @@ export function App() {
         </div>
       )}
 
-      <main>
+      <main className={page !== 'home' ? 'page-offset' : undefined}>
+        {page === 'home' && (<>
         {/* 1. Split 12-Column Bento Hero */}
         <section id="about" className="hero-section">
           <div className="grid-12">
@@ -594,7 +626,7 @@ export function App() {
                           <ArrowRight size={16} />
                         </span>
                       </button>
-                      <a href="#services" className="btn-outline">
+                      <a href="/services" className="btn-outline">
                         Price Menu
                       </a>
                     </div>
@@ -797,7 +829,7 @@ export function App() {
                       Small-batch ubtans, oils & bridal kits ready for free Tanuku pickup.
                     </p>
                   </div>
-                  <a href="#shop" className="btn-obsidian">
+                  <a href="/shop" className="btn-obsidian">
                     Product Catalog
                     <span className="btn-arrow">
                       <ArrowRight size={15} />
@@ -936,6 +968,8 @@ export function App() {
           </div>
         </section>
 
+        </>)}
+        {page === 'services' && (<>
         {/* 4. Interactive Service & Real-World Tanuku Price Ledger */}
         <section id="services" className="section-block">
           <div className="grid-12">
@@ -1169,6 +1203,8 @@ export function App() {
           </div>
         </section>
 
+        </>)}
+        {page === 'shop' && (<>
         {/* 6. Herbal E-Commerce Storefront */}
         <section id="shop" className="section-block">
           <div className="grid-12">
@@ -1313,6 +1349,8 @@ export function App() {
           </div>
         </section>
 
+        </>)}
+        {page === 'home' && (<>
         {/* 7. Monochrome Editorial Founder Guide Banner */}
         <section className="section-block">
           <div className="grid-12">
@@ -1339,7 +1377,7 @@ export function App() {
                     type="button"
                     className="btn-obsidian"
                     onClick={() =>
-                      document.getElementById('recommender')?.scrollIntoView({ behavior: 'smooth' })
+                      navigate('/services#recommender')
                     }
                   >
                     Find Your Ritual
@@ -1373,6 +1411,8 @@ export function App() {
           </div>
         </section>
 
+        </>)}
+        {page === 'faq' && (<>
         {/* 8. Crimson-Active FAQ Accordion + Bridal Portrait */}
         <section id="faq" className="section-block">
           <div className="grid-12">
@@ -1427,6 +1467,7 @@ export function App() {
             </div>
           </div>
         </section>
+        </>)}
       </main>
 
       {/* 9. Signature Rounded Crimson Monument Footer */}
@@ -1462,16 +1503,16 @@ export function App() {
 
               <div className="footer-links-col">
                 <span className="footer-col-label">Explore</span>
-                <a href="#about" className="footer-link">About Studio</a>
-                <a href="#programs" className="footer-link">Care Programs</a>
-                <a href="#services" className="footer-link">Price Catalogue</a>
-                <a href="#recommender" className="footer-link">Skin & Hair Guide</a>
+                <a href="/" className="footer-link">About Studio</a>
+                <a href="/#programs" className="footer-link">Care Programs</a>
+                <a href="/services" className="footer-link">Price Catalogue</a>
+                <a href="/services#recommender" className="footer-link">Skin & Hair Guide</a>
               </div>
 
               <div className="footer-links-col">
                 <span className="footer-col-label">Shop & Desk</span>
-                <a href="#shop" className="footer-link">Herbal Shop</a>
-                <a href="#faq" className="footer-link">FAQ</a>
+                <a href="/shop" className="footer-link">Herbal Shop</a>
+                <a href="/faq" className="footer-link">FAQ</a>
                 <button
                   type="button"
                   className="footer-link"
@@ -1569,14 +1610,14 @@ export function App() {
       {!drawerOpen && !ownerOpen && !mobileMenuOpen && (
         <nav className="mobile-bottom-nav" aria-label="Quick mobile actions">
           <a
-            href="#services"
+            href="/services"
             className={`mob-nav-btn ${activeSection === 'services' ? 'is-active' : ''}`}
           >
             <Sparkles size={16} />
             <span>Prices</span>
           </a>
           <a
-            href="#shop"
+            href="/shop"
             className={`mob-nav-btn ${activeSection === 'shop' ? 'is-active' : ''}`}
           >
             <ShoppingBag size={16} />

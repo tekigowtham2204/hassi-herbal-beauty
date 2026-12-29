@@ -1,3 +1,4 @@
+import { navigate } from '../utils/router';
 import { useState, type FormEvent } from 'react';
 import {
   Calendar,
@@ -328,7 +329,7 @@ export function BookingBagDrawer({
                     style={{ margin: '10px auto 0' }}
                     onClick={() => {
                       onClose();
-                      document.getElementById('services')?.scrollIntoView({ behavior: 'smooth' });
+                      navigate('/services');
                     }}
                   >
                     Browse Price Catalogue
@@ -553,7 +554,7 @@ export function BookingBagDrawer({
                     style={{ margin: '10px auto 0' }}
                     onClick={() => {
                       onClose();
-                      document.getElementById('shop')?.scrollIntoView({ behavior: 'smooth' });
+                      navigate('/shop');
                     }}
                   >
                     Shop Herbal Products
