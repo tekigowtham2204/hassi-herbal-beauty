@@ -543,41 +543,121 @@ export const INITIAL_PRODUCTS = [
 ];
 
 export const FAQ_ITEMS = [
+  // Cluster 1: Pricing & Packages
   {
-    id: 'faq-herbal-safety',
-    question: 'Are your facials and herbal products safe for sensitive or acne-prone skin?',
+    id: 'faq-threading-price',
+    cluster: 'Pricing & Packages',
+    question: 'How much does eyebrow threading cost at Hassi Herbal Beauty in Tanuku?',
     answer:
-      'Yes. We avoid harsh chemical bleaches and tailor every cleanup, detan, and facial to your skin type after a quick pre-treatment check. For sensitive or breakout-prone skin, we recommend our Neem & Tulsi Anti-Acne Facial or cooling Aloe & Fruit Cleanup paired with a patch test.',
+      'Precision eyebrow threading costs ₹40 and takes about 10 minutes in our private ladies-only studio in Venkatarayapuram, Tanuku. Upper lip threading is ₹30. We use fresh cotton thread and soothing aloe gel after every session.',
   },
   {
-    id: 'faq-bridal-trial',
-    question: 'Do you offer a bridal makeup trial before our Mugurtham or wedding date?',
+    id: 'faq-facial-starting-price',
+    cluster: 'Pricing & Packages',
+    question: 'What is the starting price for herbal facials and cleanups in Tanuku?',
     answer:
-      'Absolutely. Every Signature Telugu Mugurtham Bridal HD Package (₹8,999) includes a complimentary bridal consultation and trial session in Tanuku so we can finalize your skin finish, eye look, pattu saree drape, and Poola Jada hair styling with complete peace of mind.',
+      'Herbal cleanups and detan treatments start from ₹249, while full 45–60 minute herbal facials range across transparent INR tiers tailored to tan removal, acne care, hydration, and bridal glow. All current prices are listed live on our Price Catalogue.',
   },
+  {
+    id: 'faq-monthly-combos',
+    cluster: 'Pricing & Packages',
+    question: 'Do you offer monthly grooming combos to save money?',
+    answer:
+      'Yes. Our value combos bundle eyebrow threading, upper lip, detan/cleanup, and waxing at up to 30% savings compared to individual bookings. First-time facial visitors can also apply our active revival coupon code from the top banner.',
+  },
+  {
+    id: 'faq-booking-flow',
+    cluster: 'Pricing & Packages',
+    question: 'How does online slot booking and WhatsApp confirmation work?',
+    answer:
+      'Choose your treatments or value combo right from our price menu, pick your preferred date and time slot (9:30 AM – 8:00 PM), and submit your booking. You immediately get a booking reference code and a 1-tap WhatsApp slip sent directly to +91 83417 25726 for quick slot confirmation.',
+  },
+  // Cluster 2: Privacy, Hygiene & Skin Safety
   {
     id: 'faq-ladies-only',
+    cluster: 'Privacy, Hygiene & Skin Safety',
     question: 'Is Hassi Herbal Beauty strictly a ladies-only private studio?',
     answer:
       'Yes, 100% ladies-only. Every appointment takes place in a calm, spotless, private studio atmosphere in Tanuku — designed so women, students, mothers, and brides feel completely relaxed during facials, waxing, haircuts, and bridal dressing.',
   },
   {
-    id: 'faq-booking-flow',
-    question: 'How does online slot booking and WhatsApp confirmation work?',
+    id: 'faq-herbal-safety',
+    cluster: 'Privacy, Hygiene & Skin Safety',
+    question: 'Are your facials and herbal products safe for sensitive or acne-prone skin?',
     answer:
-      'Choose your treatments or value combo right from our price menu, pick your preferred date and time slot (9:30 AM – 8:00 PM), and submit your booking. You immediately get a booking reference code and a 1-tap WhatsApp slip sent directly to +91 83417 25726 for quick slot confirmation.',
+      'Yes. We avoid harsh chemical bleaches and tailor every cleanup, detan, and facial to your skin type after a quick pre-treatment check. For sensitive or breakout-prone skin, we recommend our Neem & Tulsi Anti-Acne Facial or cooling Aloe & Fruit Cleanup paired with a patch test.',
   },
   {
+    id: 'faq-hygiene-protocol',
+    cluster: 'Privacy, Hygiene & Skin Safety',
+    question: 'What hygiene standards do you follow for waxing, threading, and facials?',
+    answer:
+      'We follow a single-use disposable protocol: fresh spatulas, sterilized tweezers and scissors, single-use cotton threads, fresh bed sheets, and clean towels for every client. All herbal packs are mixed fresh immediately before application.',
+  },
+  {
+    id: 'faq-summer-tan-facial',
+    cluster: 'Privacy, Hygiene & Skin Safety',
+    question: 'Which herbal facial is best for sun tan removal in West Godavari summer?',
+    answer:
+      'Our Haldi-Sandal Detan (25 minutes) is the fastest option for instant tan relief and brightening after Tanuku sun exposure. For deeper dullness or pre-event glow, pair it with a full herbal facial every 3–4 weeks and daily ubtan care at home.',
+  },
+  // Cluster 3: Bridal & Mugurtham Logistics
+  {
+    id: 'faq-bridal-trial',
+    cluster: 'Bridal & Mugurtham Logistics',
+    question: 'Do you offer a bridal makeup trial before our Mugurtham or wedding date?',
+    answer:
+      'Absolutely. Every Signature Telugu Mugurtham Bridal HD Package (₹8,999) includes a complimentary bridal consultation and trial session in Tanuku so we can finalize your skin finish, eye look, pattu saree drape, and Poola Jada hair styling with complete peace of mind.',
+  },
+  {
+    id: 'faq-early-mugurtham',
+    cluster: 'Bridal & Mugurtham Logistics',
+    question: 'Do you take early-morning Mugurtham bridal bookings (3 AM – 5 AM)?',
+    answer:
+      'Yes. We regularly arrive early for auspicious Telugu Mugurtham timings in Tanuku and nearby wedding halls across Attili, Peravali, Relangi, and Tadepalligudem. Share your venue and Muhurtham time on WhatsApp to reserve the slot.',
+  },
+  {
+    id: 'faq-poola-jada-draping',
+    cluster: 'Bridal & Mugurtham Logistics',
+    question: 'Is Kanjeevaram pattu saree draping and Poola Jada included in bridal packages?',
+    answer:
+      'Yes. Our Signature Telugu Mugurtham Bridal HD Package includes HD base makeup, waterproof eye styling, traditional Kanjeevaram pattu saree pre-pleating and draping, and fresh jasmine Poola Jada hairdo setting.',
+  },
+  {
+    id: 'faq-advance-booking-bridal',
+    cluster: 'Bridal & Mugurtham Logistics',
+    question: 'How far in advance should I book bridal or pre-bridal packages?',
+    answer:
+      'For peak Telugu wedding seasons, we recommend reserving your Mugurtham date 4–8 weeks in advance. Our 3-visit pre-bridal nalugu glow ritual is ideally started 25–30 days before the wedding for natural, irritation-free radiance.',
+  },
+  // Cluster 4: Orders, Pickup & Perks
+  {
     id: 'faq-pickup-perk',
+    cluster: 'Orders, Pickup & Perks',
     question: 'How do I claim the free eyebrow threading voucher on herbal product orders?',
     answer:
       'When ordering from our Herbal Shop, simply choose "Free In-Salon Pickup (Tanuku)" at checkout. We pack your fresh herbal jars for pickup with zero delivery fee, and include a complimentary precision eyebrow threading voucher (₹40 value) redeemable when you stop by!',
   },
   {
+    id: 'faq-delivery-cod',
+    cluster: 'Orders, Pickup & Perks',
+    question: 'Do you offer Cash on Delivery in Tanuku and what is the delivery fee?',
+    answer:
+      'Yes. Local Cash on Delivery (COD) and WhatsApp UPI orders are available across Tanuku. Standard local delivery is ₹40, and delivery is completely FREE on herbal shop orders of ₹699 or more.',
+  },
+  {
     id: 'faq-areas-served',
+    cluster: 'Orders, Pickup & Perks',
     question: 'Do you serve clients and brides outside central Tanuku?',
     answer:
       'Yes! Regular clients visit us from Venkatarayapuram, Rashtrapati Road, Velpur Road, Sajjapuram, and Narendra Centre. We also welcome wedding bookings and local deliveries around Attili, Peravali, Relangi, and Tadepalligudem.',
+  },
+  {
+    id: 'faq-salon-hours',
+    cluster: 'Orders, Pickup & Perks',
+    question: 'What are Hassi Herbal Beauty opening hours and location in Tanuku?',
+    answer:
+      'We are open daily from 9:30 AM to 8:00 PM at Venkatarayapuram, Near Rashtrapati Road, Tanuku, West Godavari, Andhra Pradesh 534211. Call or WhatsApp +91 83417 25726 for directions or same-day slot availability.',
   },
 ];
 

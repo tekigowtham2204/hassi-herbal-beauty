@@ -34,7 +34,12 @@ import {
 } from '../shared/catalogSeed.js';
 import { BotanicalSilkCanvas } from './components/BotanicalSilkCanvas';
 import { BookingBagDrawer, type DrawerTab } from './components/BookingBagDrawer';
-import { OwnerStudioModal } from './components/OwnerStudioModal';
+import { getAreaPage } from './data/areaPages';
+import { getLandingPage } from './data/landingPages';
+import { AdminApp } from './pages/admin/AdminApp';
+import { AreaLandingPage } from './pages/AreaLandingPage';
+import { ServiceLandingPage } from './pages/ServiceLandingPage';
+import { TeluguPage } from './pages/TeluguPage';
 import { useMotionEngine } from './hooks/useMotionEngine';
 import type {
   BagLineItem,
@@ -117,7 +122,6 @@ export function App() {
   const [bagItems, setBagItems] = useState<BagLineItem[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('bookings');
-  const [ownerOpen, setOwnerOpen] = useState(false);
   const [prefillCoupon, setPrefillCoupon] = useState('');
 
   // Session history for immediate "My Activity" lookup
@@ -162,11 +166,29 @@ export function App() {
 
   useEffect(() => {
     setMobileMenuOpen(false);
+    if (page === 'admin') {
+      document.title = 'Owner Desk | Hassi Herbal Beauty';
+      return;
+    }
+    const activeLanding = getLandingPage(loc.path);
+    const activeArea = getAreaPage(loc.path);
     const titles: Record<string, string> = {
       home: 'Hassi Herbal Beauty | Ladies Herbal Salon, Bridal Makeup & Skincare in Tanuku, AP',
       services: 'Price Catalogue — Facials, Eyebrows, Haircuts & Waxing | Hassi Herbal Beauty Tanuku',
       shop: 'Herbal Beauty Shop | Hassi Herbal Beauty Tanuku',
       faq: 'FAQs — Herbal Care, Bridal Trials & Pickup Perks | Hassi Herbal Beauty Tanuku',
+      landing: activeLanding
+        ? `${activeLanding.h1} | Hassi Herbal Beauty`
+        : 'Hassi Herbal Beauty | Tanuku',
+      area: activeArea
+        ? `${activeArea.h1} | Hassi Herbal Beauty`
+        : 'Hassi Herbal Beauty | West Godavari',
+      telugu:
+        loc.path === '/te/bridal'
+          ? 'తెలుగు ముహూర్తం బ్రైడల్ హెచ్‌డి మేకప్ — తణుకు'
+          : loc.path === '/te/services'
+            ? 'హస్సి హెర్బల్ బ్యూటీ ధరల పట్టిక — తణుకు'
+            : 'హస్సి హెర్బల్ బ్యూటీ — తణుకు మహిళల హెర్బల్ సెలూన్',
     };
     document.title = titles[page];
     const id = loc.hash.replace('#', '');
@@ -214,8 +236,9 @@ export function App() {
   }, [activeServices, selectedCategory, serviceQuery]);
 
   const filteredProducts = useMemo(() => {
-    if (productFilter === 'All') return products;
-    return products.filter((p) => p.category === productFilter);
+    const visibleProducts = products.filter((p) => p.isActive !== false);
+    if (productFilter === 'All') return visibleProducts;
+    return visibleProducts.filter((p) => p.category === productFilter);
   }, [products, productFilter]);
 
   const selectedServices = useMemo(
@@ -324,6 +347,10 @@ export function App() {
     return counts;
   }, [activeServices]);
 
+  if (page === 'admin') {
+    return <AdminApp />;
+  }
+
   return (
     <div>
       {/* Scroll Progress Hairline */}
@@ -372,13 +399,16 @@ export function App() {
                 >
                   <MessageCircle size={17} />
                 </a>
-                <a
-                  href={`tel:${config.phoneDisplay.replace(/\s/g, '')}`}
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = `tel:${config.phoneDisplay.replace(/\s/g, '')}`;
+                  }}
                   className="disc-btn disc-btn--crimson"
                   aria-label="Call Hassi Herbal Beauty"
                 >
                   <Phone size={16} />
-                </a>
+                </button>
               </div>
               <div className="nav-links">
                 <a href="/" className={`nav-link ${activeSection === 'about' ? 'is-active' : ''}`}>
@@ -411,13 +441,6 @@ export function App() {
                 <a href="/faq" className={`nav-link ${activeSection === 'faq' ? 'is-active' : ''}`}>
                   FAQ
                 </a>
-                <button
-                  type="button"
-                  className="nav-link"
-                  onClick={() => setOwnerOpen(true)}
-                >
-                  Owner Studio
-                </button>
               </div>
               <button
                 id="nav-bag-button"
@@ -431,13 +454,16 @@ export function App() {
                 <ShoppingBag size={15} />
                 <span className="nav-bag-count">{selectedServices.length + bagCount}</span>
               </button>
-              <a
-                href={`tel:${config.phoneDisplay.replace(/\s/g, '')}`}
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = `tel:${config.phoneDisplay.replace(/\s/g, '')}`;
+                }}
                 className="btn-obsidian nav-phone-cta"
               >
                 <Phone size={14} />
                 {config.phoneDisplay}
-              </a>
+              </button>
               <button
                 type="button"
                 className="disc-btn disc-btn--soft mobile-menu-toggle"
@@ -529,17 +555,6 @@ export function App() {
               <span>My Bookings & Orders</span>
               <ArrowUpRight size={20} />
             </button>
-            <button
-              type="button"
-              className="mobile-sheet-link"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                setOwnerOpen(true);
-              }}
-            >
-              <span>Owner Studio</span>
-              <ArrowUpRight size={20} />
-            </button>
           </div>
 
           <div className="mobile-sheet-card">
@@ -569,19 +584,68 @@ export function App() {
               >
                 <MessageCircle size={17} />
               </a>
-              <a
-                href={`tel:${config.phoneDisplay.replace(/\s/g, '')}`}
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = `tel:${config.phoneDisplay.replace(/\s/g, '')}`;
+                }}
                 className="disc-btn disc-btn--white"
                 aria-label="Call Hassi Herbal Beauty"
               >
                 <Phone size={16} />
-              </a>
+              </button>
             </div>
           </div>
         </div>
       )}
 
       <main className={page !== 'home' ? 'page-offset' : undefined}>
+        {page === 'telugu' && (
+          <TeluguPage
+            route={(loc.path === '/te/bridal' || loc.path === '/te/services' ? loc.path : '/te')}
+            config={config}
+            services={services}
+            selectedServiceIds={selectedServiceIds}
+            onToggleService={toggleService}
+            onOpenBooking={() => {
+              setDrawerTab('bookings');
+              setDrawerOpen(true);
+            }}
+          />
+        )}
+        {page === 'area' && (() => {
+          const area = getAreaPage(loc.path);
+          return area ? (
+            <AreaLandingPage
+              area={area}
+              config={config}
+              services={services}
+              selectedServiceIds={selectedServiceIds}
+              onToggleService={toggleService}
+              onOpenBooking={() => {
+                setDrawerTab('bookings');
+                setDrawerOpen(true);
+              }}
+            />
+          ) : null;
+        })()}
+        {page === 'landing' && (() => {
+          const lp = getLandingPage(loc.path);
+          return lp ? (
+            <ServiceLandingPage
+              page={lp}
+              config={config}
+              services={services}
+              faqs={faqs}
+              selectedServiceIds={selectedServiceIds}
+              onToggleService={toggleService}
+              onOpenBooking={() => {
+                setDrawerTab('bookings');
+                setDrawerOpen(true);
+              }}
+            />
+          ) : null;
+        })()}
         {page === 'home' && (<>
         {/* 1. Split 12-Column Bento Hero */}
         <section id="about" className="hero-section">
@@ -668,6 +732,8 @@ export function App() {
                 alt="Radiant South Indian woman with dewy herbal glass-glow skin at Hassi Herbal Beauty Tanuku"
                 className="parallax-img"
                 data-parallax="24"
+                fetchPriority="high"
+                loading="eager"
               />
               {HERO_HOTSPOTS.map((hs) => {
                 const svc = services.find((s) => s.id === hs.serviceId);
@@ -1502,17 +1568,21 @@ export function App() {
               </div>
 
               <div className="footer-links-col">
-                <span className="footer-col-label">Explore</span>
-                <a href="/" className="footer-link">About Studio</a>
-                <a href="/#programs" className="footer-link">Care Programs</a>
-                <a href="/services" className="footer-link">Price Catalogue</a>
-                <a href="/services#recommender" className="footer-link">Skin & Hair Guide</a>
+                <span className="footer-col-label">Services</span>
+                <a href="/bridal-makeup-tanuku" className="footer-link">Bridal Makeup</a>
+                <a href="/herbal-facials-tanuku" className="footer-link">Herbal Facials</a>
+                <a href="/hair-care-spa-tanuku" className="footer-link">Hair Care &amp; Spa</a>
+                <a href="/threading-waxing-tanuku" className="footer-link">Threading &amp; Waxing</a>
+                <a href="/services" className="footer-link">Full Price Menu</a>
               </div>
 
               <div className="footer-links-col">
-                <span className="footer-col-label">Shop & Desk</span>
+                <span className="footer-col-label">Shop &amp; Areas</span>
                 <a href="/shop" className="footer-link">Herbal Shop</a>
                 <a href="/faq" className="footer-link">FAQ</a>
+                <a href="/areas/tadepalligudem" className="footer-link">Tadepalligudem</a>
+                <a href="/areas/attili" className="footer-link">Attili &amp; Peravali</a>
+                <a href="/te" className="footer-link" lang="te-IN">తెలుగు పేజీ</a>
                 <button
                   type="button"
                   className="footer-link"
@@ -1521,25 +1591,30 @@ export function App() {
                     setDrawerOpen(true);
                   }}
                 >
-                  My Bookings & Orders
-                </button>
-                <button
-                  type="button"
-                  className="footer-link"
-                  onClick={() => setOwnerOpen(true)}
-                >
-                  Owner Studio Dashboard
+                  My Bookings &amp; Orders
                 </button>
               </div>
 
               <div className="footer-contact-col">
                 <span className="footer-col-label">Visit Us</span>
-                <a
-                  href={`tel:${config.phoneDisplay.replace(/\s/g, '')}`}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 600 }}
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.href = `tel:${config.phoneDisplay.replace(/\s/g, '')}`;
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    fontWeight: 600,
+                    background: 'transparent',
+                    border: 'none',
+                    padding: 0,
+                    color: 'inherit',
+                  }}
                 >
                   <Phone size={15} /> {config.phoneDisplay}
-                </a>
+                </button>
                 <span style={{ display: 'inline-flex', alignItems: 'flex-start', gap: 8 }}>
                   <MapPin size={16} style={{ flexShrink: 0, marginTop: 2 }} />
                   {config.addressLine}
@@ -1607,7 +1682,7 @@ export function App() {
       )}
 
       {/* Persistent Mobile Bottom Thumb Navigation Bar */}
-      {!drawerOpen && !ownerOpen && !mobileMenuOpen && (
+      {!drawerOpen && !mobileMenuOpen && (
         <nav className="mobile-bottom-nav" aria-label="Quick mobile actions">
           <a
             href="/services"
@@ -1674,14 +1749,6 @@ export function App() {
         recentBookings={recentBookings}
         recentOrders={recentOrders}
         prefillCoupon={prefillCoupon}
-        onNotify={showToast}
-      />
-
-      {/* Owner Studio Modal */}
-      <OwnerStudioModal
-        isOpen={ownerOpen}
-        onClose={() => setOwnerOpen(false)}
-        onCatalogUpdated={fetchCatalog}
         onNotify={showToast}
       />
     </div>

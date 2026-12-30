@@ -74,12 +74,15 @@ async function trySalonFetch<T>(
   options?: RequestInit,
 ): Promise<{ kind: 'ok'; data: T } | { kind: 'validation'; error: string } | { kind: 'fallback' }> {
   try {
-    const res = await fetch(`/salon-data${path}`, options);
+    const res = await fetch(`/salon-data${path}`, {
+      credentials: 'include',
+      ...options,
+    });
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {
       return { kind: 'ok', data: (await res.json()) as T };
     }
-    if (res.status === 400 || res.status === 404) {
+    if (res.status === 400 || res.status === 401 || res.status === 404 || res.status === 429) {
       const errData = contentType.includes('application/json') ? ((await res.json()) as { error?: string }) : {};
       return { kind: 'validation', error: errData.error || 'Please check the entered details.' };
     }
@@ -301,6 +304,41 @@ export async function apiCreateOrder(payload: {
   return { ok: true, order };
 }
 
+export async function apiOwnerSession(): Promise<{
+  authenticated: boolean;
+  usingDefaultPin: boolean;
+}> {
+  const result = await trySalonFetch<{ authenticated: boolean; usingDefaultPin: boolean }>(
+    '/owner/session',
+  );
+  if (result.kind === 'ok') return result.data;
+  return { authenticated: false, usingDefaultPin: true };
+}
+
+export async function apiOwnerLogin(
+  pin: string,
+): Promise<{ ok: true; usingDefaultPin: boolean } | { ok: false; error: string }> {
+  const result = await trySalonFetch<{ authenticated: boolean; usingDefaultPin: boolean }>(
+    '/owner/login',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }),
+    },
+  );
+  if (result.kind === 'ok' && result.data.authenticated) {
+    return { ok: true, usingDefaultPin: result.data.usingDefaultPin };
+  }
+  if (result.kind === 'validation') {
+    return { ok: false, error: result.error };
+  }
+  return { ok: false, error: 'Unable to reach server. Please try again.' };
+}
+
+export async function apiOwnerLogout(): Promise<void> {
+  await trySalonFetch('/owner/logout', { method: 'POST' });
+}
+
 export async function apiFetchOwnerDashboard(): Promise<{
   salonConfig: SalonConfig;
   services: ServiceItem[];
@@ -318,6 +356,9 @@ export async function apiFetchOwnerDashboard(): Promise<{
     stats: OwnerStats;
   }>('/owner/dashboard');
   if (result.kind === 'ok') return result.data;
+  if (result.kind === 'validation') {
+    throw new Error('UNAUTHORIZED');
+  }
   const local = readLocalStore();
   return {
     ...local,
@@ -371,8 +412,13 @@ export async function apiUpdateService(id: string, patch: Partial<ServiceItem>):
 export async function apiAddService(payload: {
   title: string;
   category: ServiceCategory;
+  subType?: string;
+  description?: string;
+  skinHairTag?: string;
   priceInr: number;
+  originalPriceInr?: number;
   durationMinutes: number;
+  isFeatured?: boolean;
 }): Promise<boolean> {
   const result = await trySalonFetch<{ service: ServiceItem }>('/owner/services', {
     method: 'POST',
@@ -417,8 +463,14 @@ export async function apiUpdateProduct(id: string, patch: Partial<ProductItem>):
 export async function apiAddProduct(payload: {
   name: string;
   category: ProductCategory;
+  tagline?: string;
+  description?: string;
+  ingredients?: string;
   priceInr: number;
+  mrpInr?: number;
   volumeLabel: string;
+  badge?: string;
+  imageUrl?: string;
 }): Promise<boolean> {
   const result = await trySalonFetch<{ product: ProductItem }>('/owner/products', {
     method: 'POST',

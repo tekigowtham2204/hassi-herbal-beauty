@@ -47,6 +47,7 @@ export interface ProductItem {
   priceInr: number;
   mrpInr: number;
   inStock: boolean;
+  isActive?: boolean;
   badge: string;
   imageUrl: string;
   concernKey: string;
@@ -54,6 +55,7 @@ export interface ProductItem {
 
 export interface FaqItem {
   id: string;
+  cluster?: string;
   question: string;
   answer: string;
 }
@@ -103,8 +105,11 @@ export interface OrderRecord {
 export interface OwnerStats {
   totalBookings: number;
   pendingBookings: number;
+  todayBookings?: number;
   totalOrders: number;
   pendingOrders: number;
+  servicesRevenueInr?: number;
+  ordersRevenueInr?: number;
   estimatedRevenueInr: number;
 }
 

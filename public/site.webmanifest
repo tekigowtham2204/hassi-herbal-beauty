@@ -1,0 +1,17 @@
+{
+  "name": "Hassi Herbal Beauty",
+  "short_name": "Hassi Beauty",
+  "description": "100% ladies-only herbal beauty salon, Telugu bridal makeup studio, and natural skincare shop in Tanuku, Andhra Pradesh.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#A9112C",
+  "lang": "en-IN",
+  "icons": [
+    {
+      "src": "/images/hero-portrait.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}

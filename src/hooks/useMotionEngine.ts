@@ -36,7 +36,7 @@ export function useMotionEngine(dependencyKey: string) {
         if (monument) {
           const rect = monument.getBoundingClientRect();
           const entryProgress = Math.max(0, Math.min(1, (vh - rect.top) / Math.max(120, rect.height + vh * 0.25)));
-          const risePct = (24 - entryProgress * 18).toFixed(2);
+          const risePct = (6 - entryProgress * 6).toFixed(2);
           monument.style.setProperty('--monument-y', `${risePct}%`);
         }
       }
@@ -80,13 +80,13 @@ export function useMotionEngine(dependencyKey: string) {
             }
           });
         },
-        { threshold: 0.08, rootMargin: '0px 0px -40px 0px' },
+        { threshold: 0.01, rootMargin: '80px 0px 80px 0px' },
       );
 
       revealNodes.forEach((node) => {
         if (node.getAttribute('data-revealed') !== 'true') {
           const rect = node.getBoundingClientRect();
-          if (rect.top < window.innerHeight * 0.96) {
+          if (rect.top < window.innerHeight * 1.15) {
             node.setAttribute('data-revealed', 'true');
           } else {
             observer?.observe(node);
