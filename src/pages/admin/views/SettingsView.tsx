@@ -1,14 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ShieldAlert, Sparkles } from 'lucide-react';
+import { MessageCircle, ShieldAlert, Sparkles } from 'lucide-react';
 import type { SalonConfig } from '../../../types';
 
 interface SettingsViewProps {
   config: SalonConfig | null;
   usingDefaultPin: boolean;
+  whatsappConfigured: boolean;
   onSaveConfig: (patch: Partial<SalonConfig>) => Promise<void>;
 }
 
-export function SettingsView({ config, usingDefaultPin, onSaveConfig }: SettingsViewProps) {
+export function SettingsView({
+  config,
+  usingDefaultPin,
+  whatsappConfigured,
+  onSaveConfig,
+}: SettingsViewProps) {
   const [form, setForm] = useState({
     salonName: '',
     offerHeadline: '',
@@ -78,6 +84,32 @@ export function SettingsView({ config, usingDefaultPin, onSaveConfig }: Settings
           </div>
         </div>
       )}
+
+      <div
+        className="adm-card"
+        style={{
+          background: whatsappConfigured ? 'var(--success-soft)' : '#fafafa',
+          borderColor: whatsappConfigured ? 'rgba(14, 111, 76, 0.25)' : 'var(--border-soft)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          padding: '14px 18px',
+        }}
+      >
+        <MessageCircle size={18} color={whatsappConfigured ? '#0e6f4c' : '#5c5c62'} style={{ flexShrink: 0 }} />
+        <div style={{ fontSize: '0.84rem', color: whatsappConfigured ? '#0a5237' : 'var(--ink-secondary)' }}>
+          <strong>Automated WhatsApp Alerts (Cloud API):</strong>{' '}
+          {whatsappConfigured ? (
+            'Active — every new booking & order triggers an instant background WhatsApp alert.'
+          ) : (
+            <>
+              Not configured yet. Set <code>WHATSAPP_TOKEN</code> and{' '}
+              <code>WHATSAPP_PHONE_NUMBER_ID</code> in your server environment (see{' '}
+              <code>.env.example</code>). Click-to-chat <code>wa.me</code> slips remain active.
+            </>
+          )}
+        </div>
+      </div>
 
       {/* Live Preview */}
       <div className="adm-offer-preview">

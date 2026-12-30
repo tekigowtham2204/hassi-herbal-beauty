@@ -5,61 +5,48 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_SALON_CONFIG,
-  INITIAL_SERVICES,
-  INITIAL_PRODUCTS,
   FAQ_ITEMS,
 } from './shared/catalogSeed.js';
+import {
+  getCustomerByPhoneDb,
+  getDb,
+  getDbPath,
+  insertBookingDb,
+  insertOrderDb,
+  listCustomersDb,
+  readStoreDb,
+  saveSalonConfigDb,
+  updateBookingDb,
+  updateCustomerNotesDb,
+  updateOrderDb,
+  upsertProductDb,
+  upsertServiceDb,
+} from './shared/db.js';
+import {
+  handleIncomingWhatsAppText,
+  isWhatsAppConfigured,
+  notifyOwnerNewBooking,
+  notifyOwnerNewOrder,
+  sendWhatsAppMessage,
+} from './shared/whatsappNotifier.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DATA_DIR = path.join(__dirname, 'data');
-const STORE_PATH = path.join(DATA_DIR, 'store.json');
 const DIST_DIR = path.join(__dirname, 'dist');
 const INDEX_HTML_PATH = path.join(DIST_DIR, 'index.html');
 
 function ensureStore() {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(STORE_PATH)) {
-    const initialStore = {
-      salonConfig: { ...DEFAULT_SALON_CONFIG, updatedAt: new Date().toISOString() },
-      services: INITIAL_SERVICES.map((s) => ({ ...s })),
-      products: INITIAL_PRODUCTS.map((p) => ({ ...p })),
-      bookings: [],
-      orders: [],
-    };
-    fs.writeFileSync(STORE_PATH, JSON.stringify(initialStore, null, 2), 'utf8');
-  }
+  getDb();
 }
 
 function readStore() {
-  ensureStore();
-  try {
-    const raw = fs.readFileSync(STORE_PATH, 'utf8');
-    const parsed = JSON.parse(raw);
-    return {
-      salonConfig: parsed.salonConfig || { ...DEFAULT_SALON_CONFIG },
-      services: Array.isArray(parsed.services) ? parsed.services : [...INITIAL_SERVICES],
-      products: Array.isArray(parsed.products) ? parsed.products : [...INITIAL_PRODUCTS],
-      bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-    };
-  } catch {
-    return {
-      salonConfig: { ...DEFAULT_SALON_CONFIG },
-      services: [...INITIAL_SERVICES],
-      products: [...INITIAL_PRODUCTS],
-      bookings: [],
-      orders: [],
-    };
-  }
+  return readStoreDb();
 }
 
 function writeStore(store) {
-  ensureStore();
-  fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), 'utf8');
+  // Retained as a safe no-op shim; individual writes use ACID SQLite helpers.
+  if (store?.salonConfig) saveSalonConfigDb(store.salonConfig);
 }
 
 function normalizePhone(phone) {
@@ -676,11 +663,49 @@ function clearSessionCookie(res) {
   res.setHeader('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
 }
 
+// Meta WhatsApp Business Cloud API Webhook (two-way WhatsApp booking assistant)
+app.get('/api/webhooks/whatsapp', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+  const expected = String(process.env.WHATSAPP_VERIFY_TOKEN || '').trim();
+  if (mode === 'subscribe' && expected && token === expected) {
+    return res.status(200).send(String(challenge || ''));
+  }
+  return res.sendStatus(403);
+});
+
+app.post('/api/webhooks/whatsapp', (req, res) => {
+  res.sendStatus(200);
+  try {
+    const entry = req.body?.entry?.[0];
+    const change = entry?.changes?.[0]?.value;
+    const msg = change?.messages?.[0];
+    if (!msg || msg.type !== 'text') return;
+    const from = String(msg.from || '');
+    const text = String(msg.text?.body || '');
+    if (!from) return;
+
+    const store = readStore();
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const reply = handleIncomingWhatsAppText({
+      from,
+      text,
+      salonConfig: store.salonConfig,
+      origin,
+    });
+    void sendWhatsAppMessage({ to: from, text: reply });
+  } catch (err) {
+    console.error('[WhatsApp Webhook] Error:', err instanceof Error ? err.message : err);
+  }
+});
+
 // Owner auth endpoints
 app.get(['/salon-data/owner/session', '/api/owner/session'], (req, res) => {
   res.json({
     authenticated: isOwnerAuthenticated(req),
     usingDefaultPin: USING_DEFAULT_PIN,
+    whatsappConfigured: isWhatsAppConfigured(),
   });
 });
 
@@ -811,8 +836,8 @@ app.post(['/salon-data/bookings', '/api/bookings'], (req, res) => {
     updatedAt: new Date().toISOString(),
   };
 
-  store.bookings.unshift(booking);
-  writeStore(store);
+  insertBookingDb(booking);
+  notifyOwnerNewBooking(booking, store.salonConfig);
   return res.status(201).json({ booking });
 });
 
@@ -828,7 +853,7 @@ app.patch(['/salon-data/bookings/:id', '/api/bookings/:id'], requireOwnerAuth, (
   }
   booking.status = nextStatus;
   booking.updatedAt = new Date().toISOString();
-  writeStore(store);
+  updateBookingDb(booking);
   return res.json({ booking });
 });
 
@@ -916,8 +941,8 @@ app.post(['/salon-data/orders', '/api/orders'], (req, res) => {
     updatedAt: new Date().toISOString(),
   };
 
-  store.orders.unshift(order);
-  writeStore(store);
+  insertOrderDb(order);
+  notifyOwnerNewOrder(order, store.salonConfig);
   return res.status(201).json({ order });
 });
 
@@ -933,8 +958,46 @@ app.patch(['/salon-data/orders/:id', '/api/orders/:id'], requireOwnerAuth, (req,
   }
   order.status = nextStatus;
   order.updatedAt = new Date().toISOString();
-  writeStore(store);
+  updateOrderDb(order);
   return res.json({ order });
+});
+
+// Returning customer autofill lookup (public, scoped to exact 10-digit phone)
+app.get(['/salon-data/customers/lookup', '/api/customers/lookup'], (req, res) => {
+  const phone10 = normalizePhone(req.query.phone);
+  if (phone10.length !== 10) {
+    return res.status(400).json({ error: 'Please provide a valid 10-digit mobile number.' });
+  }
+  const customer = getCustomerByPhoneDb(phone10);
+  if (!customer) {
+    return res.json({ found: false, customer: null });
+  }
+  // Never expose internal owner notes publicly
+  return res.json({
+    found: true,
+    customer: {
+      phone: customer.phone,
+      name: customer.name,
+      defaultAddress: customer.defaultAddress,
+      visitCount: customer.visitCount,
+      orderCount: customer.orderCount,
+      lastServiceIds: customer.lastServiceIds,
+      lastVisitAt: customer.lastVisitAt,
+    },
+  });
+});
+
+// Owner Customer CRM endpoints (PIN-authenticated)
+app.get(['/salon-data/owner/customers', '/api/owner/customers'], requireOwnerAuth, (_req, res) => {
+  res.json({ customers: listCustomersDb() });
+});
+
+app.put(['/salon-data/owner/customers/:phone', '/api/owner/customers/:phone'], requireOwnerAuth, (req, res) => {
+  const updated = updateCustomerNotesDb(req.params.phone, req.body || {});
+  if (!updated) {
+    return res.status(404).json({ error: 'Customer not found.' });
+  }
+  return res.json({ customer: updated });
 });
 
 // Owner dashboard endpoints (PIN-authenticated)
@@ -984,7 +1047,7 @@ app.put(['/salon-data/owner/config', '/api/owner/config'], requireOwnerAuth, (re
     pickupPerkText: String(body.pickupPerkText ?? store.salonConfig.pickupPerkText).trim().slice(0, 180),
     updatedAt: new Date().toISOString(),
   };
-  writeStore(store);
+  saveSalonConfigDb(store.salonConfig);
   res.json({ salonConfig: store.salonConfig });
 });
 
@@ -1021,8 +1084,7 @@ app.put(['/salon-data/owner/services/:id', '/api/owner/services/:id'], requireOw
     isActive: body.isActive !== undefined ? Boolean(body.isActive) : existing.isActive,
     isFeatured: body.isFeatured !== undefined ? Boolean(body.isFeatured) : existing.isFeatured,
   };
-  store.services[idx] = updated;
-  writeStore(store);
+  upsertServiceDb(updated);
   res.json({ service: updated });
 });
 
@@ -1051,8 +1113,7 @@ app.post(['/salon-data/owner/services', '/api/owner/services'], requireOwnerAuth
     isActive: true,
     concernKey: 'saver',
   };
-  store.services.unshift(service);
-  writeStore(store);
+  upsertServiceDb(service, true);
   res.status(201).json({ service });
 });
 
@@ -1087,8 +1148,7 @@ app.put(['/salon-data/owner/products/:id', '/api/owner/products/:id'], requireOw
     isActive: body.isActive !== undefined ? Boolean(body.isActive) : existing.isActive !== false,
     badge: body.badge !== undefined ? String(body.badge).trim().slice(0, 40) : existing.badge,
   };
-  store.products[idx] = updated;
-  writeStore(store);
+  upsertProductDb(updated);
   res.json({ product: updated });
 });
 
@@ -1118,8 +1178,7 @@ app.post(['/salon-data/owner/products', '/api/owner/products'], requireOwnerAuth
     imageUrl: category === 'Haircare' ? '/images/product-oil.jpg' : '/images/product-jar.jpg',
     concernKey: category === 'Haircare' ? 'hairfall' : category === 'Bridal Kit' ? 'bridal' : 'tan',
   };
-  store.products.unshift(product);
-  writeStore(store);
+  upsertProductDb(product, true);
   res.status(201).json({ product });
 });
 
@@ -1312,7 +1371,11 @@ const host = process.env.K_SERVICE ? '0.0.0.0' : '127.0.0.1';
 ensureStore();
 app.listen(port, host, () => {
   console.log(`Hassi Herbal Beauty running at http://localhost:${port}`);
+  console.log(`SQLite database ready: ${getDbPath()}`);
   if (USING_DEFAULT_PIN) {
     console.log('Owner Desk PIN (local default): 1234 — set OWNER_PIN env var to change it.');
   }
+  console.log(
+    `WhatsApp Cloud API alerts: ${isWhatsAppConfigured() ? 'ENABLED' : 'NOT CONFIGURED (set WHATSAPP_TOKEN & WHATSAPP_PHONE_NUMBER_ID)'}`,
+  );
 });

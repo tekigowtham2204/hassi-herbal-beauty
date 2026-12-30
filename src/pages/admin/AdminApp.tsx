@@ -12,11 +12,13 @@ import {
   RefreshCw,
   Scissors,
   Settings,
+  Users,
   X,
 } from 'lucide-react';
 import type {
   BookingRecord,
   BookingStatus,
+  CustomerProfile,
   OrderRecord,
   OrderStatus,
   OwnerStats,
@@ -29,6 +31,7 @@ import type {
 import {
   apiAddProduct,
   apiAddService,
+  apiFetchOwnerCustomers,
   apiFetchOwnerDashboard,
   apiOwnerLogin,
   apiOwnerLogout,
@@ -36,24 +39,27 @@ import {
   apiUpdateBookingStatus,
   apiUpdateConfig,
   apiUpdateOrderStatus,
+  apiUpdateOwnerCustomer,
   apiUpdateProduct,
   apiUpdateService,
 } from '../../utils/previewApi';
 import { navigate } from '../../utils/router';
 import './admin.css';
 import { BookingsView } from './views/BookingsView';
+import { CustomersView } from './views/CustomersView';
 import { OrdersView } from './views/OrdersView';
 import { OverviewView } from './views/OverviewView';
 import { ProductsView } from './views/ProductsView';
 import { ServicesView } from './views/ServicesView';
 import { SettingsView } from './views/SettingsView';
 
-type AdminView = 'overview' | 'bookings' | 'orders' | 'services' | 'products' | 'settings';
+type AdminView = 'overview' | 'bookings' | 'orders' | 'customers' | 'services' | 'products' | 'settings';
 
 const VIEW_TITLES: Record<AdminView, string> = {
   overview: 'Overview',
   bookings: 'Appointments',
   orders: 'Herbal Shop Orders',
+  customers: 'Regular Customers',
   services: 'Services & Prices',
   products: 'Herbal Shop Products',
   settings: 'Offers & Settings',
@@ -64,6 +70,7 @@ function viewFromPath(pathname: string): AdminView {
   const key = parts[0] || '';
   if (key === 'bookings' || key === 'appointments') return 'bookings';
   if (key === 'orders') return 'orders';
+  if (key === 'customers') return 'customers';
   if (key === 'services') return 'services';
   if (key === 'products') return 'products';
   if (key === 'settings' || key === 'offers') return 'settings';
@@ -74,6 +81,7 @@ export function AdminApp() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [usingDefaultPin, setUsingDefaultPin] = useState(false);
+  const [whatsappConfigured, setWhatsappConfigured] = useState(false);
 
   // PIN login state (4-6 digits)
   const [pin, setPin] = useState('');
@@ -100,6 +108,7 @@ export function AdminApp() {
   });
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [customers, setCustomers] = useState<CustomerProfile[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [config, setConfig] = useState<SalonConfig | null>(null);
@@ -114,10 +123,14 @@ export function AdminApp() {
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await apiFetchOwnerDashboard();
+      const [data, custList] = await Promise.all([
+        apiFetchOwnerDashboard(),
+        apiFetchOwnerCustomers(),
+      ]);
       setStats(data.stats);
       setBookings(data.bookings || []);
       setOrders(data.orders || []);
+      setCustomers(custList);
       setServices(data.services || []);
       setProducts(data.products || []);
       setConfig(data.salonConfig || null);
@@ -146,6 +159,7 @@ export function AdminApp() {
       if (!active) return;
       setAuthenticated(res.authenticated);
       setUsingDefaultPin(res.usingDefaultPin);
+      setWhatsappConfigured(Boolean(res.whatsappConfigured));
       setAuthChecked(true);
       if (res.authenticated) {
         void loadDashboard();
@@ -462,6 +476,14 @@ export function AdminApp() {
             </button>
             <button
               type="button"
+              className={`adm-nav-item ${view === 'customers' ? 'is-active' : ''}`}
+              onClick={() => goToView('customers')}
+            >
+              <Users size={17} />
+              <span>Customers</span>
+            </button>
+            <button
+              type="button"
               className={`adm-nav-item ${view === 'services' ? 'is-active' : ''}`}
               onClick={() => goToView('services')}
             >
@@ -544,6 +566,16 @@ export function AdminApp() {
             {view === 'orders' && (
               <OrdersView orders={orders} onUpdateStatus={handleOrderStatus} />
             )}
+            {view === 'customers' && (
+              <CustomersView
+                customers={customers}
+                onUpdateCustomer={async (phone, patch) => {
+                  await apiUpdateOwnerCustomer(phone, patch);
+                  showToast('Customer profile updated');
+                  await loadDashboard();
+                }}
+              />
+            )}
             {view === 'services' && (
               <ServicesView
                 services={services}
@@ -562,6 +594,7 @@ export function AdminApp() {
               <SettingsView
                 config={config}
                 usingDefaultPin={usingDefaultPin}
+                whatsappConfigured={whatsappConfigured}
                 onSaveConfig={handleSaveConfig}
               />
             )}

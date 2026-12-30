@@ -17,6 +17,7 @@ import {
 import {
   type BagLineItem,
   type BookingRecord,
+  type CustomerProfile,
   type FulfillmentMethod,
   type OrderRecord,
   type SalonConfig,
@@ -36,6 +37,7 @@ import {
   apiCreateOrder,
   apiFetchBookings,
   apiFetchOrders,
+  apiLookupCustomer,
 } from '../utils/previewApi';
 
 export type DrawerTab = 'bookings' | 'bag' | 'activity';
@@ -105,6 +107,28 @@ export function BookingBagDrawer({
   const [lookupBusy, setLookupBusy] = useState(false);
   const [lookupBookings, setLookupBookings] = useState<BookingRecord[] | null>(null);
   const [lookupOrders, setLookupOrders] = useState<OrderRecord[] | null>(null);
+  const [returningCustomer, setReturningCustomer] = useState<CustomerProfile | null>(null);
+
+  const handleReturningLookup = async (rawPhone: string, mode: 'booking' | 'order') => {
+    const digits = rawPhone.replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      setReturningCustomer(null);
+      return;
+    }
+    const found = await apiLookupCustomer(digits);
+    if (found) {
+      setReturningCustomer(found);
+      if (mode === 'booking' && !customerName.trim() && found.name) {
+        setCustomerName(found.name);
+      }
+      if (mode === 'order') {
+        if (!orderName.trim() && found.name) setOrderName(found.name);
+        if (!deliveryAddress.trim() && found.defaultAddress) setDeliveryAddress(found.defaultAddress);
+      }
+    } else {
+      setReturningCustomer(null);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -175,7 +199,12 @@ export function BookingBagDrawer({
       setConfirmedBooking(res.booking);
       onBookingCreated(res.booking);
       onClearServices();
-      onNotify(`Appointment ${res.booking.id} saved!`);
+      onNotify(`Appointment ${res.booking.id} saved — opening WhatsApp slip!`);
+      window.open(
+        buildWhatsAppUrl(config.whatsappNumber, buildBookingWhatsAppText(res.booking)),
+        '_blank',
+        'noopener,noreferrer',
+      );
     } finally {
       setBookingBusy(false);
     }
@@ -200,7 +229,12 @@ export function BookingBagDrawer({
       setConfirmedOrder(res.order);
       onOrderCreated(res.order);
       onClearBag();
-      onNotify(`Order ${res.order.id} placed!`);
+      onNotify(`Order ${res.order.id} placed — opening WhatsApp slip!`);
+      window.open(
+        buildWhatsAppUrl(config.whatsappNumber, buildOrderWhatsAppText(res.order)),
+        '_blank',
+        'noopener,noreferrer',
+      );
     } finally {
       setOrderBusy(false);
     }
@@ -437,11 +471,31 @@ export function BookingBagDrawer({
                         className="field-input"
                         placeholder="10-digit number"
                         value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
+                        onChange={(e) => {
+                          setCustomerPhone(e.target.value);
+                          void handleReturningLookup(e.target.value, 'booking');
+                        }}
                         required
                       />
                     </div>
                   </div>
+                  {returningCustomer && (
+                    <div
+                      style={{
+                        background: 'var(--success-soft)',
+                        color: 'var(--success)',
+                        fontSize: '0.8rem',
+                        fontWeight: 500,
+                        padding: '8px 12px',
+                        borderRadius: 12,
+                        marginBottom: 8,
+                      }}
+                    >
+                      Welcome back, <strong>{returningCustomer.name}</strong>! ({returningCustomer.visitCount} visit
+                      {returningCustomer.visitCount === 1 ? '' : 's'}
+                      {returningCustomer.orderCount > 0 ? ` · ${returningCustomer.orderCount} order${returningCustomer.orderCount === 1 ? '' : 's'}` : ''}) — details auto-filled.
+                    </div>
+                  )}
 
                   <div className="field-group">
                     <label htmlFor="booking-notes" className="field-label">Skin / Hair Note (Optional)</label>
@@ -686,7 +740,10 @@ export function BookingBagDrawer({
                         className="field-input"
                         placeholder="10-digit number"
                         value={orderPhone}
-                        onChange={(e) => setOrderPhone(e.target.value)}
+                        onChange={(e) => {
+                          setOrderPhone(e.target.value);
+                          void handleReturningLookup(e.target.value, 'order');
+                        }}
                         required
                       />
                     </div>

@@ -8,6 +8,7 @@ import type {
   BookingRecord,
   BookingStatus,
   CatalogResponse,
+  CustomerProfile,
   FulfillmentMethod,
   OrderRecord,
   OrderStatus,
@@ -307,12 +308,15 @@ export async function apiCreateOrder(payload: {
 export async function apiOwnerSession(): Promise<{
   authenticated: boolean;
   usingDefaultPin: boolean;
+  whatsappConfigured?: boolean;
 }> {
-  const result = await trySalonFetch<{ authenticated: boolean; usingDefaultPin: boolean }>(
-    '/owner/session',
-  );
+  const result = await trySalonFetch<{
+    authenticated: boolean;
+    usingDefaultPin: boolean;
+    whatsappConfigured?: boolean;
+  }>('/owner/session');
   if (result.kind === 'ok') return result.data;
-  return { authenticated: false, usingDefaultPin: true };
+  return { authenticated: false, usingDefaultPin: true, whatsappConfigured: false };
 }
 
 export async function apiOwnerLogin(
@@ -500,6 +504,40 @@ export async function apiAddProduct(payload: {
   }
   writeLocalStore(store);
   return true;
+}
+
+export async function apiLookupCustomer(phone: string): Promise<CustomerProfile | null> {
+  const digits = normalizeDigits(phone);
+  if (digits.length !== 10) return null;
+  const result = await trySalonFetch<{ found: boolean; customer: CustomerProfile | null }>(
+    `/customers/lookup?phone=${encodeURIComponent(digits)}`,
+  );
+  if (result.kind === 'ok' && result.data.found && result.data.customer) {
+    return result.data.customer;
+  }
+  return null;
+}
+
+export async function apiFetchOwnerCustomers(): Promise<CustomerProfile[]> {
+  const result = await trySalonFetch<{ customers: CustomerProfile[] }>('/owner/customers');
+  if (result.kind === 'ok') return result.data.customers || [];
+  return [];
+}
+
+export async function apiUpdateOwnerCustomer(
+  phone: string,
+  patch: { name?: string; defaultAddress?: string; skinHairNotes?: string },
+): Promise<CustomerProfile | null> {
+  const result = await trySalonFetch<{ customer: CustomerProfile }>(
+    `/owner/customers/${encodeURIComponent(phone)}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    },
+  );
+  if (result.kind === 'ok') return result.data.customer;
+  return null;
 }
 
 export async function apiUpdateConfig(patch: Partial<SalonConfig>): Promise<void> {

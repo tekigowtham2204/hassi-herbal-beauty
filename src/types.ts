@@ -113,6 +113,21 @@ export interface OwnerStats {
   estimatedRevenueInr: number;
 }
 
+export interface CustomerProfile {
+  phone: string;
+  phoneDisplay?: string;
+  name: string;
+  defaultAddress: string;
+  skinHairNotes?: string;
+  visitCount: number;
+  orderCount: number;
+  totalSpentInr?: number;
+  lastServiceIds: string[];
+  lastVisitAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface CatalogResponse {
   salonConfig: SalonConfig;
   services: ServiceItem[];
